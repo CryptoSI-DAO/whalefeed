@@ -2,7 +2,7 @@
 
 Live dashboard tracking the Polymarket whale wallet **cigarettes** (`0xd218…eb5c9`) — the wallet that made **$10.7M realised P&L on Fed decision markets at a 96.4% win rate** (see our companion analysis: [polymarket-fed-leaderboard](https://github.com/CryptoSI-DAO/polymarket-fed-leaderboard)).
 
-**Live: https://whalefeed.vercel.app**
+**Live: https://whalefeed-seven.vercel.app**
 
 ## What it shows
 
