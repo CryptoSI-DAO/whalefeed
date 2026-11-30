@@ -1,6 +1,6 @@
 # WhaleFeed 🐋
 
-Live dashboard tracking the Polymarket whale wallet **cigarettes** (`0xd218…eb5c9`) — the wallet that made **$10.7M realised P&L on Fed decision markets at a 96.4% win rate** (see our companion analysis: [polymarket-fed-leaderboard](https://github.com/CryptoSI-DAO/polymarket-fed-leaderboard)).
+Live dashboard tracking the Polymarket wallet **cigarettes** (`0xd218…eb5c9`) — Polymarket's volume king: **$628M lifetime volume across 187K markets** (per Polymarket's own stats ≈breakeven net P&L; biggest single win $2.6M on the Xi Jinping market). Famous for constant neg-risk board sweeps and near-certain yield farming. Works with ANY wallet — paste any 0x address to track it. Companion analysis (incl. a published erratum on earlier P&L claims): [polymarket-fed-leaderboard](https://github.com/CryptoSI-DAO/polymarket-fed-leaderboard).
 
 **Live: https://whalefeed-seven.vercel.app**
 
