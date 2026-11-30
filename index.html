@@ -3,17 +3,22 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>WhaleFeed — cigarettes on Polymarket</title>
-<meta name="description" content="Live tracking of Polymarket whale wallet 'cigarettes' — positions, P&L, and trade tape.">
+<title>WhaleFeed — Polymarket whale tracker</title>
+<meta name="description" content="Track any Polymarket wallet — positions, P&L, and trade tape. Default: 'cigarettes', the $10.7M Fed-market whale.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐋</text></svg>">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="topbar">
   <div class="brand">🐋 Whale<span>Feed</span></div>
+  <form id="wallet-form" class="wallet-form">
+    <input id="wallet-input" type="text" placeholder="paste any 0x… Polymarket wallet" autocomplete="off" spellcheck="false" maxlength="42">
+    <button type="submit" title="Track this wallet">Track</button>
+    <select id="wallet-preset" title="Saved whales"></select>
+  </form>
   <div class="wallet">
-    <span class="pname">cigarettes</span>
-    <a id="wallet-link" href="https://polymarket.com/profile/0xd218e474776403a330142299f7796e8ba32eb5c9" target="_blank" rel="noopener">0xd218…eb5c9 ↗</a>
+    <span class="pname" id="wallet-name">loading…</span>
+    <a id="wallet-link" href="#" target="_blank" rel="noopener">…</a>
   </div>
 </header>
 

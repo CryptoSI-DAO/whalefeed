@@ -27,9 +27,25 @@ body {
 .brand { font-size: 18px; font-weight: 700; }
 .brand span { color: var(--neon); }
 .wallet { text-align: right; }
-.pname { color: var(--neon); font-weight: 700; margin-right: 8px; }
+.pname { color: var(--neon); font-weight: 700; margin-right: 8px; cursor: pointer; }
 .wallet a { color: var(--muted); text-decoration: none; font-size: 12px; }
 .wallet a:hover { color: var(--neon); }
+
+.wallet-form { display: flex; gap: 8px; align-items: center; flex: 1; max-width: 470px; margin: 0 16px; }
+.wallet-form input {
+  flex: 1; min-width: 120px; background: var(--bg); border: 1px solid var(--border);
+  color: var(--text); padding: 8px 10px; font-family: inherit; font-size: 13px;
+}
+.wallet-form input:focus { outline: none; border-color: var(--neon); }
+.wallet-form button {
+  background: var(--neon); color: var(--bg); border: none; padding: 8px 14px;
+  font-family: inherit; font-weight: 700; cursor: pointer;
+}
+.wallet-form button:hover { filter: brightness(1.1); }
+.wallet-form select {
+  background: var(--bg); color: var(--neon); border: 1px solid var(--border);
+  padding: 8px 6px; font-family: inherit; font-size: 12px; max-width: 170px;
+}
 
 .banner {
   margin: 12px 20px 0; padding: 10px 14px;
@@ -102,6 +118,8 @@ td a:hover { color: var(--neon); }
 .foot .right { margin-left: auto; }
 
 @media (max-width: 640px) {
+  .topbar { flex-wrap: wrap; gap: 8px; }
+  .wallet-form { order: 3; flex-basis: 100%; margin: 0; }
   .stats { grid-template-columns: 1fr 1fr; padding: 12px; }
   .stat .value { font-size: 16px; }
   main { padding: 10px 12px 16px; }

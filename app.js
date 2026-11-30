@@ -1,8 +1,31 @@
 /* WhaleFeed — client-side Polymarket whale tracker. No backend, no keys. */
-const WALLET = "0xd218e474776403a330142299f7796e8ba32eb5c9";
+const DEFAULT_WALLET = "0xd218e474776403a330142299f7796e8ba32eb5c9"; // cigarettes
+const PRESETS = [{ name: "cigarettes 🐋", addr: DEFAULT_WALLET }];
 const API = "https://data-api.polymarket.com/v2";
 const WHALE_LEG = 1000;
-const CACHE_KEY = "whalefeed_cache_v1";
+const LS_CUSTOM = "whalefeed_custom_wallets";
+const LS_LAST = "whalefeed_last_wallet";
+
+let wallet = resolveWallet();
+let walletMeta = null; // {name} from gamma profile search, best-effort
+
+function resolveWallet() {
+  const u = new URLSearchParams(location.search).get("wallet");
+  if (u && /^0x[a-fA-F0-9]{40}$/.test(u.trim())) return u.trim().toLowerCase();
+  try {
+    const last = localStorage.getItem(LS_LAST);
+    if (last && /^0x[a-fA-F0-9]{40}$/.test(last)) return last;
+  } catch {}
+  return DEFAULT_WALLET;
+}
+function customWallets() {
+  try { return JSON.parse(localStorage.getItem(LS_CUSTOM)) || []; } catch { return []; }
+}
+function saveCustom(addr, name) {
+  const list = customWallets().filter((w) => w.addr !== addr);
+  list.unshift({ addr, name: name || null });
+  try { localStorage.setItem(LS_CUSTOM, JSON.stringify(list.slice(0, 10))); } catch {}
+}
 
 const $ = (id) => document.getElementById(id);
 const fmtUsd = (n) => {
@@ -25,7 +48,7 @@ async function fetchPages(path, params, maxPages) {
   const out = [];
   let cursor = null;
   for (let i = 0; i < maxPages; i++) {
-    const u = `${API}/${path}?user=${WALLET}&limit=500&${params}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
+    const u = `${API}/${path}?user=${wallet}&limit=500&${params}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 15000);
     let d;
@@ -143,12 +166,13 @@ function renderTape() {
     .join("");
 }
 
+function cacheKey() { return `whalefeed_cache_${wallet}`; }
 function cache(data) {
-  try { localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), positions: data.positions, trades: data.trades })); } catch {}
+  try { localStorage.setItem(cacheKey(), JSON.stringify({ ts: Date.now(), positions: data.positions, trades: data.trades })); } catch {}
 }
 function loadCache() {
   try {
-    const c = JSON.parse(localStorage.getItem(CACHE_KEY));
+    const c = JSON.parse(localStorage.getItem(cacheKey()));
     if (c && Date.now() - c.ts < 3600000) return c;
   } catch {}
   return null;
@@ -204,6 +228,93 @@ $("whale-only").addEventListener("change", (e) => {
   whaleOnly = e.target.checked;
   renderTape();
 });
+function shortAddr(a) { return `${a.slice(0, 6)}…${a.slice(-4)}`; }
+
+function renderWalletHeader() {
+  const name = displayName();
+  const nameEl = $("wallet-name");
+  nameEl.textContent = name;
+  nameEl.title = "click to rename this whale";
+  const link = $("wallet-link");
+  link.textContent = `${shortAddr(wallet)} ↗`;
+  link.href = `https://polymarket.com/profile/${wallet}`;
+}
+function displayName() {
+  if (walletMeta && walletMeta.name) return walletMeta.name;
+  if (wallet === DEFAULT_WALLET) return "cigarettes 🐋";
+  const c = customWallets().find((w) => w.addr === wallet);
+  return (c && c.name) || shortAddr(wallet);
+}
+$("wallet-name").addEventListener("click", () => {
+  if (wallet === DEFAULT_WALLET) return; // preset keeps its legendary name
+  const n = prompt("Nickname for this whale:", displayName());
+  if (n && n.trim()) {
+    saveCustom(wallet, n.trim());
+    walletMeta = { name: n.trim() };
+    renderWalletHeader();
+    renderPresetSelect();
+  }
+});
+
+function renderPresetSelect() {
+  const sel = $("wallet-preset");
+  const all = [...PRESETS, ...customWallets().filter((c) => !PRESETS.some((p) => p.addr === c.addr))];
+  sel.innerHTML = `<option value="">saved whales…</option>` +
+    all.map((w) => `<option value="${w.addr}" ${w.addr === wallet ? "selected" : ""}>${esc(w.name || shortAddr(w.addr))}</option>`).join("");
+}
+
+async function fetchWalletName(addr) {
+  try {
+    const res = await fetch(`https://gamma-api.polymarket.com/public-search?q=${addr}&limit_per_type=5`);
+    if (!res.ok) return null;
+    const d = await res.json();
+    const users = d.users || [];
+    const u = users.find((x) => String(x.address || "").toLowerCase() === addr) || users[0];
+    const n = u && (u.name || u.username || u.pseudonym);
+    return n ? String(n) : null;
+  } catch { return null; }
+}
+
+function setWallet(addr, { fromList } = {}) {
+  addr = String(addr).trim().toLowerCase();
+  if (!/^0x[a-fA-F0-9]{40}$/.test(addr)) {
+    const banner = $("error-banner");
+    banner.textContent = "That doesn't look like a Polymarket wallet — paste a 0x + 40 hex characters.";
+    banner.classList.remove("hidden");
+    return;
+  }
+  wallet = addr;
+  walletMeta = null;
+  try { localStorage.setItem(LS_LAST, addr); } catch {}
+  const u = new URL(location);
+  u.searchParams.set("wallet", addr);
+  history.replaceState(null, "", u);
+  $("wallet-input").value = "";
+  $("error-banner").classList.add("hidden");
+  renderPresetSelect();
+  renderWalletHeader();
+  positions = [];
+  trades = [];
+  renderStats();
+  renderPositions();
+  renderTape();
+  $("updated").textContent = `loading ${shortAddr(addr)}…`;
+  load();
+  fetchWalletName(addr).then((n) => {
+    if (n) walletMeta = { name: n };
+    if (!fromList) saveCustom(addr, n);
+    renderWalletHeader();
+    renderPresetSelect();
+  });
+}
+
+$("wallet-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  setWallet($("wallet-input").value);
+});
+$("wallet-preset").addEventListener("change", (e) => {
+  if (e.target.value) setWallet(e.target.value, { fromList: true });
+});
 $("refresh").addEventListener("click", () => load());
 
 const cached = loadCache();
@@ -214,6 +325,18 @@ if (cached) {
   renderPositions();
   renderTape();
   $("updated").textContent = `cached ${new Date(cached.ts).toLocaleTimeString()} — refreshing…`;
+}
+renderWalletHeader();
+renderPresetSelect();
+if (wallet !== DEFAULT_WALLET) {
+  fetchWalletName(wallet).then((n) => {
+    if (n) {
+      walletMeta = { name: n };
+      saveCustom(wallet, n);
+      renderWalletHeader();
+      renderPresetSelect();
+    }
+  });
 }
 load();
 setInterval(() => load({ silent: true }), 60000);
