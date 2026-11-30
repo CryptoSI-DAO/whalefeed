@@ -28,3 +28,5 @@ app.js       fetching, pagination (cursor-based), rendering — vanilla JS, no d
 ## Not financial advice
 
 Copying a whale is inherently late — entries shown are *their* prices, not yours. Probabilities, not promises.
+
+Auto-deploys from GitHub via Vercel git integration — push to `main` = production.
