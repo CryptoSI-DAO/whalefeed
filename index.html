@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WhaleFeed — cigarettes on Polymarket</title>
+<meta name="description" content="Live tracking of Polymarket whale wallet 'cigarettes' — positions, P&L, and trade tape.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐋</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">🐋 Whale<span>Feed</span></div>
+  <div class="wallet">
+    <span class="pname">cigarettes</span>
+    <a id="wallet-link" href="https://polymarket.com/profile/0xd218e474776403a330142299f7796e8ba32eb5c9" target="_blank" rel="noopener">0xd218…eb5c9 ↗</a>
+  </div>
+</header>
+
+<section id="error-banner" class="banner hidden"></section>
+
+<section class="stats" id="stats">
+  <div class="stat"><div class="label">Portfolio</div><div class="value" id="st-value">—</div></div>
+  <div class="stat"><div class="label">Unrealized P&L</div><div class="value" id="st-pnl">—</div></div>
+  <div class="stat"><div class="label">Live positions</div><div class="value" id="st-positions">—</div></div>
+  <div class="stat"><div class="label">24h tape</div><div class="value" id="st-volume">—</div></div>
+</section>
+
+<main>
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Positions <span id="pos-count" class="muted"></span></h2>
+      <input id="pos-search" type="search" placeholder="filter markets…" autocomplete="off">
+    </div>
+    <div class="table-wrap">
+      <table id="pos-table">
+        <thead><tr>
+          <th data-sort="title">Market</th>
+          <th data-sort="outcome">Side</th>
+          <th data-sort="current_size" class="num">Shares</th>
+          <th data-sort="avg_price" class="num">Avg</th>
+          <th data-sort="current_price" class="num">Now</th>
+          <th data-sort="current_value" class="num sorted-desc">Value ▾</th>
+          <th data-sort="unrealized_pnl" class="num">uP&L</th>
+          <th data-sort="days" class="num">Resolves</th>
+        </tr></thead>
+        <tbody id="pos-body"></tbody>
+      </table>
+    </div>
+    <div id="pos-more" class="more muted hidden">showing top 100 by value — filter to narrow</div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Trade tape <span class="muted">(UTC)</span></h2>
+      <label class="toggle"><input type="checkbox" id="whale-only"> 🐋 whale legs only (≥$1K)</label>
+    </div>
+    <div id="tape" class="tape"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <button id="refresh">↻ Refresh</button>
+  <span id="updated" class="muted">loading…</span>
+  <span class="muted right">auto-refresh 60s · data: Polymarket public API v2 · not financial advice</span>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
