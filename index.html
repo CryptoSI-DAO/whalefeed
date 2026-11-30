@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>WhaleFeed — Polymarket whale tracker</title>
-<meta name="description" content="Track any Polymarket wallet — positions, P&L, and trade tape. Default: 'cigarettes', the $10.7M Fed-market whale.">
+<meta name="description" content="Track any Polymarket wallet by name or address — positions, P&L, trade tape. Default: 'cigarettes', Polymarket's $628M volume king.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐋</text></svg>">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -12,7 +12,8 @@
 <header class="topbar">
   <div class="brand">🐋 Whale<span>Feed</span></div>
   <form id="wallet-form" class="wallet-form">
-    <input id="wallet-input" type="text" placeholder="paste any 0x… Polymarket wallet" autocomplete="off" spellcheck="false" maxlength="42">
+    <input id="wallet-input" type="text" placeholder="name, 0x… address, or profile URL" autocomplete="off" spellcheck="false">
+    <datalist id="name-list"></datalist>
     <button type="submit" title="Track this wallet">Track</button>
     <select id="wallet-preset" title="Saved whales"></select>
   </form>

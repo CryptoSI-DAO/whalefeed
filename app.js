@@ -27,6 +27,33 @@ function saveCustom(addr, name) {
   try { localStorage.setItem(LS_CUSTOM, JSON.stringify(list.slice(0, 10))); } catch {}
 }
 
+let NAME_INDEX = null;
+async function loadNameIndex() {
+  if (NAME_INDEX) return NAME_INDEX;
+  try {
+    const r = await fetch("names.json");
+    if (r.ok) NAME_INDEX = await r.json();
+  } catch {}
+  return NAME_INDEX || [];
+}
+
+async function resolveInput(raw) {
+  const input = String(raw || "").trim();
+  if (!input) throw new Error("enter a name, 0x address, or polymarket.com/profile/… URL");
+  const m = input.match(/0x[a-fA-F0-9]{40}/);
+  if (m) return m[0].toLowerCase(); // bare address or extracted from a profile URL
+  const idx = await loadNameIndex();
+  const q = input.toLowerCase().replace(/^@/, "");
+  const hits = idx.filter((e) => e.n.toLowerCase().includes(q)).sort((a, b) => b.v - a.v);
+  if (!hits.length) throw new Error(`no wallet named "${input}" in our index — open their polymarket.com/profile page and paste the 0x address`);
+  const exact = hits.find((e) => e.n.toLowerCase() === q);
+  if (!exact && hits.length > 1) {
+    const list = hits.slice(0, 8).map((e) => `• ${e.n} ($${(e.v / 1000).toFixed(0)}K tape)`).join("  ");
+    throw new Error(`${hits.length} matches — ${list} …paste the full 0x address to be sure`);
+  }
+  return (exact || hits[0]).a;
+}
+
 const $ = (id) => document.getElementById(id);
 const fmtUsd = (n) => {
   const abs = Math.abs(n);
@@ -298,15 +325,10 @@ function renderPresetSelect() {
 }
 
 async function fetchWalletName(addr) {
-  try {
-    const res = await fetch(`https://gamma-api.polymarket.com/public-search?q=${addr}&limit_per_type=5`);
-    if (!res.ok) return null;
-    const d = await res.json();
-    const users = d.users || [];
-    const u = users.find((x) => String(x.address || "").toLowerCase() === addr) || users[0];
-    const n = u && (u.name || u.username || u.pseudonym);
-    return n ? String(n) : null;
-  } catch { return null; }
+  // Polymarket auth-gates all name APIs — use OUR tape-harvested index instead
+  const idx = await loadNameIndex();
+  const hit = idx.find((e) => e.a === addr);
+  return hit ? hit.n : null;
 }
 
 function setWallet(addr, { fromList } = {}) {
@@ -342,14 +364,26 @@ function setWallet(addr, { fromList } = {}) {
   });
 }
 
-$("wallet-form").addEventListener("submit", (e) => {
+$("wallet-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  setWallet($("wallet-input").value);
+  try {
+    setWallet(await resolveInput($("wallet-input").value));
+  } catch (err) {
+    const banner = $("error-banner");
+    banner.textContent = err.message;
+    banner.classList.remove("hidden");
+  }
 });
 $("wallet-preset").addEventListener("change", (e) => {
   if (e.target.value) setWallet(e.target.value, { fromList: true });
 });
 $("refresh").addEventListener("click", () => load());
+loadNameIndex().then((idx) => {
+  $("name-list").innerHTML = idx
+    .slice(0, 3000)
+    .map((e) => `<option value="${esc(e.n)}">`)
+    .join("");
+});
 
 const cached = loadCache();
 if (cached) {
