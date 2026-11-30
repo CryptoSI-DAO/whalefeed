@@ -72,6 +72,15 @@ main { padding: 12px 20px 20px; display: grid; gap: 16px; max-width: 1200px; }
   padding: 6px 10px; font-family: inherit; font-size: 13px; min-width: 180px;
 }
 .toggle { color: var(--muted); font-size: 12px; cursor: pointer; display: flex; gap: 6px; align-items: center; }
+.head-controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--border); }
+.seg button {
+  background: transparent; color: var(--muted); border: none; border-right: 1px solid var(--border);
+  padding: 6px 12px; font-family: inherit; font-size: 12px; cursor: pointer;
+}
+.seg button:last-child { border-right: none; }
+.seg button.active { background: var(--neon); color: var(--bg); font-weight: 700; }
+.seg button:hover:not(.active) { color: var(--neon); }
 
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }

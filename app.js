@@ -37,6 +37,7 @@ const fmtUsd = (n) => {
 };
 const fmtPx = (n) => (n == null ? "—" : `${(n * 100).toFixed(1)}¢`);
 const num = (v) => (v == null || isNaN(parseFloat(v)) ? 0 : parseFloat(v));
+const usd = (t) => num(t.usdcSize) || num(t.size) * num(t.price);
 const daysTo = (iso) => {
   if (!iso) return null;
   const d = new Date(iso);
@@ -70,6 +71,7 @@ async function fetchPages(path, params, maxPages) {
 
 let positions = [];
 let trades = [];
+let tapeRange = "today";
 let posSort = { key: "current_value", dir: "desc" };
 let posFilter = "";
 let whaleOnly = false;
@@ -142,16 +144,41 @@ function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+function tapeWindowCutoff() {
+  const nowSec = Date.now() / 1000;
+  if (tapeRange === "today") {
+    const d = new Date();
+    return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())).getTime() / 1000;
+  }
+  if (tapeRange === "7d") return nowSec - 7 * 86400;
+  return 0; // "all"
+}
+
 function renderTape() {
-  const rows = whaleOnly ? trades.filter((t) => num(t.usdcSize || num(t.size) * num(t.price)) >= WHALE_LEG) : trades;
-  const MAXT = 150;
+  const cutoff = tapeWindowCutoff();
+  const inRange = trades.filter((t) => num(t.timestamp) >= cutoff);
+  const rows = whaleOnly ? inRange.filter((t) => usd(t) >= WHALE_LEG) : inRange;
+  const MAXT = 400;
+  $("tape-count").textContent = `(${rows.length}${rows.length >= MAXT ? "+" : ""})`;
+  const oldestFetched = trades.length ? num(trades[trades.length - 1].timestamp) : 0;
+  const note = $("tape-note");
+  if (cutoff > 0 && (oldestFetched > cutoff || rows.length >= MAXT)) {
+    const missing = oldestFetched > cutoff;
+    note.textContent = missing
+      ? `coverage note: fetched tape reaches ${new Date(oldestFetched * 1000).toISOString().slice(0, 10)} — earlier ${tapeRange === "today" ? "trades" : "history"} not loaded (Polymarket page cap)`
+      : `showing newest ${MAXT} of ${rows.length} trades in range`;
+    note.classList.remove("hidden");
+  } else {
+    note.classList.add("hidden");
+  }
   $("tape").innerHTML = rows
     .slice(0, MAXT)
     .map((t) => {
-      const usd = num(t.usdcSize || num(t.size) * num(t.price));
-      const whale = usd >= WHALE_LEG;
+      const usdAmt = usd(t);
+      const whale = usdAmt >= WHALE_LEG;
       const ts = new Date(num(t.timestamp) * 1000);
-      const hhmm = isNaN(ts) ? "" : ts.toISOString().slice(5, 16).replace("T", " ");
+      const full = ts.toISOString().slice(0, 16).replace("T", " ");
+      const hhmm = tapeRange === "today" ? full.slice(11) : full;
       const buy = t.side === "BUY";
       const px = num(t.price) * 100;
       const slug = t.event_slug ? `https://polymarket.com/event/${t.event_slug}` : null;
@@ -160,7 +187,7 @@ function renderTape() {
         <span class="${buy ? "side-buy" : "side-sell"}">${t.side}</span>
         <span class="px">${esc(t.outcome)} @ ${px.toFixed(1)}¢</span>
         <span class="mkt">${slug ? `<a href="${slug}" target="_blank" rel="noopener">${esc(t.title)}</a>` : esc(t.title)}</span>
-        <span class="${whale ? "whale-tag" : "muted"}">${whale ? "🐋 " : ""}${fmtUsd(usd)}</span>
+        <span class="${whale ? "whale-tag" : "muted"}">${whale ? "🐋 " : ""}${fmtUsd(usdAmt)}</span>
       </div>`;
     })
     .join("");
@@ -224,6 +251,13 @@ $("pos-search").addEventListener("input", (e) => {
   posFilter = e.target.value;
   renderPositions();
 });
+document.querySelectorAll("#tape-range button").forEach((b) =>
+  b.addEventListener("click", () => {
+    tapeRange = b.dataset.range;
+    document.querySelectorAll("#tape-range button").forEach((x) => x.classList.toggle("active", x === b));
+    renderTape();
+  })
+);
 $("whale-only").addEventListener("change", (e) => {
   whaleOnly = e.target.checked;
   renderTape();

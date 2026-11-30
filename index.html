@@ -57,9 +57,17 @@
 
   <section class="panel">
     <div class="panel-head">
-      <h2>Trade tape <span class="muted">(UTC)</span></h2>
-      <label class="toggle"><input type="checkbox" id="whale-only"> 🐋 whale legs only (≥$1K)</label>
+      <h2>Trade tape <span id="tape-count" class="muted"></span></h2>
+      <div class="head-controls">
+        <div class="seg" id="tape-range">
+          <button data-range="today">Today</button>
+          <button data-range="7d">7d</button>
+          <button data-range="all" class="active">All</button>
+        </div>
+        <label class="toggle"><input type="checkbox" id="whale-only"> 🐋 ≥$1K only</label>
+      </div>
     </div>
+    <div id="tape-note" class="more muted hidden"></div>
     <div id="tape" class="tape"></div>
   </section>
 </main>
