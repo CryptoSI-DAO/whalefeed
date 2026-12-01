@@ -105,11 +105,18 @@
   function clamp(x, lo, hi) { return Math.max(lo, Math.min(hi, x)); }
 
   /**
-   * Conviction score 0-100 for a wallet's position on one outcome of one market.
-   * s = {netUsd, vol, creds:{pnl,volume,rank}|null, fieldPnl, fieldVol, mm}
+   * Conviction score 0-100. Size = share of the wallet's LIVE BOOK (v2/value),
+   * not raw dollars — a small roll going all-in outscores a whale's pocket change.
+   * s = {netUsd, bankroll, creds:{pnl,volume,rank}|null, fieldPnl, fieldVol, mm}
    */
   function convictionScore(s) {
-    var sizeN = clamp(Math.log10(1 + Math.max(s.netUsd, 0)) / Math.log10(1 + 5000), 0, 1);
+    var logN = clamp(Math.log10(1 + Math.max(s.netUsd, 0)) / Math.log10(1 + 5000), 0, 1);
+    var pctN = 0;
+    if (s.bankroll > 0) {
+      var pct = s.netUsd / s.bankroll;          // can exceed 1 if their book imploded
+      pctN = clamp(pct / 0.15, 0, 1);           // ≥15% of book on one outcome = full marks
+    }
+    var sizeN = 0.75 * pctN + 0.25 * logN;      // keep a little absolute signal
     var edgeN = 0, fieldN = 0, acctN = 0;
     if (s.creds && s.creds.volume > 0) {
       edgeN = clamp((clamp(s.creds.pnl / s.creds.volume, -0.05, 0.15) + 0.05) / 0.20, 0, 1);
@@ -126,7 +133,7 @@
     );
   }
 
-  /** wallets → per-outcome boards. marketsByCid: cid → {outcomes:[names]} */
+  /** Phase 1: collect candidate entries per outcome (no scores yet). */
   function buildBoards(wallets, marketsByCid) {
     var sides = new Map(); // outcome → [entries]
     wallets.forEach(function (w0) {
@@ -149,24 +156,68 @@
           hasOpen: w0.hasOpen, hasClosed: w0.hasClosed
         };
         entry.avgEntry = openAvgEntry(b);
-        entry.score = convictionScore({
-          netUsd: netUsd, vol: w0.vol, creds: creds,
-          fieldPnl: w0.fieldPnl, fieldVol: w0.fieldVol, mm: w0.mm
-        });
         sides.get(outcome).push(entry);
       });
     });
     var boards = {};
     sides.forEach(function (list, outcome) {
-      list.sort(function (a, b2) { return b2.score - a.score; });
-      var strongest = list.slice(0, 5);
-      var fadeable = list.filter(function (e) {
-        return !e.mm && (!e.creds || e.creds.pnl < 0 || e.fieldPnl < 0);
-      });
-      fadeable.sort(function (a, b2) { return a.score - b2.score; });
-      boards[outcome] = { strongest: strongest, fade: fadeable.slice(0, 5) };
+      boards[outcome] = { candidates: list };
     });
     return boards;
+  }
+
+  /** Phase 2: fetch live-book bankrolls for candidate wallets, score, then slice boards. */
+  function scoreBoards(boards, wallets, ui) {
+    var need = new Map(); // addr → wallet state
+    Object.keys(boards).forEach(function (outcome) {
+      boards[outcome].candidates.forEach(function (e) {
+        need.set(e.addr.toLowerCase(), wallets.get(e.addr.toLowerCase()));
+      });
+    });
+    var addrs = Array.from(need.keys());
+    ui && ui.status("fetching bankrolls for " + addrs.length + " candidate wallets…");
+    var BANKROLL_CONC = 3;
+    function fetchOne(addr) {
+      return getJSON(DATA + "/v2/value?user=" + addr).then(function (d) {
+        var w0 = need.get(addr);
+        if (w0) w0.bankroll = (d && d.data && parseFloat(d.data.value)) || 0;
+      }).catch(function () {
+        var w0 = need.get(addr);
+        if (w0) w0.bankroll = 0;
+      });
+    }
+    var i = 0;
+    function worker() {
+      if (i >= addrs.length) return Promise.resolve();
+      var addr = addrs[i++];
+      return fetchOne(addr).then(function () {
+        return new Promise(function (res) { setTimeout(res, 100); }).then(worker);
+      });
+    }
+    var workers = [];
+    for (var k = 0; k < BANKROLL_CONC; k++) workers.push(worker());
+    return Promise.all(workers).then(function () {
+      Object.keys(boards).forEach(function (outcome) {
+        var list = boards[outcome].candidates;
+        list.forEach(function (e) {
+          var w0 = need.get(e.addr.toLowerCase());
+          e.bankroll = w0 ? (w0.bankroll || 0) : 0;
+          e.bookPct = e.bankroll > 0 ? e.netUsd / e.bankroll : null;
+          e.score = convictionScore({
+            netUsd: e.netUsd, bankroll: e.bankroll, creds: e.creds,
+            fieldPnl: e.fieldPnl, fieldVol: e.fieldVol, mm: e.mm
+          });
+        });
+        list.sort(function (a, b2) { return b2.score - a.score; });
+        var strongest = list.slice(0, 5);
+        var fadeable = list.filter(function (e) {
+          return !e.mm && (!e.creds || e.creds.pnl < 0 || e.fieldPnl < 0);
+        });
+        fadeable.sort(function (a, b2) { return a.score - b2.score; });
+        boards[outcome] = { strongest: strongest, fade: fadeable.slice(0, 5) };
+      });
+      return boards;
+    });
   }
 
   function openAvgEntry(b) {
@@ -335,13 +386,15 @@
             attachMarkets(wallets, idx.byCid);
             var zs = zeroSumCheck(wallets, idx.totalClosedVol);
             var boards = buildBoards(wallets, idx.byCid);
-            return {
-              event: { title: full.title, slug: full.slug, tags: (full.tags || []).map(function (t) { return t.label; }) },
-              markets: idx.byCid, nMarkets: cids.length,
-              nFills: allRows.length, nWallets: wallets.size,
-              truncated: truncated, zeroSum: zs,
-              boards: boards
-            };
+            return scoreBoards(boards, wallets, ui).then(function (scored) {
+              return {
+                event: { title: full.title, slug: full.slug, tags: (full.tags || []).map(function (t) { return t.label; }) },
+                markets: idx.byCid, nMarkets: cids.length,
+                nFills: allRows.length, nWallets: wallets.size,
+                truncated: truncated, zeroSum: zs,
+                boards: scored
+              };
+            });
           });
         });
       });
@@ -367,11 +420,11 @@
   function boardTable(list, kind) {
     var tbl = el("table", "conv-table");
     tbl.appendChild(el("thead", null, null));
-    tbl.tHead.innerHTML = "<tr><th>#</th><th>Wallet</th><th>Address</th><th class='num'>Net</th><th class='num'>Avg→Now</th><th class='num'>Score</th><th>Credentials</th><th class='num'>Field P&L</th><th>Flags</th></tr>";
+    tbl.tHead.innerHTML = "<tr><th>#</th><th>Wallet</th><th>Address</th><th class='num'>Net</th><th class='num'>% of Book</th><th class='num'>Avg→Now</th><th class='num'>Score</th><th>Credentials</th><th class='num'>Field P&L</th><th>Flags</th></tr>";
     var tb = el("tbody");
     if (!list.length) {
       var tr0 = el("tr"); var td0 = el("td", "muted", kind === "fade" ? "no fade candidates on this side" : "no qualifying positions");
-      td0.colSpan = 9; tr0.appendChild(td0); tb.appendChild(tr0);
+ td0.colSpan = 10; tr0.appendChild(td0); tb.appendChild(tr0);
     }
     list.forEach(function (e0, i) {
       var tr = el("tr", kind === "fade" ? "fade-row" : "strong-row");
@@ -382,6 +435,7 @@
       var addrTd = el("td", "addr", fullAddr(e0.addr));
       tr.appendChild(addrTd);
       tr.appendChild(el("td", "num" + (e0.netUsd >= 0 ? " up" : " down"), fmtUsd(e0.netUsd)));
+      tr.appendChild(el("td", "num", e0.bookPct != null ? (e0.bookPct > 9.99 ? ">999%" : fmtPct(e0.bookPct)) : "—"));
       var pn = (e0.avgEntry != null ? fmtPct(e0.avgEntry) : "—") + " → " + (e0.priceNow != null ? fmtPct(e0.priceNow) : "—");
       tr.appendChild(el("td", "num", pn));
       var scoreTd = el("td", "num");
@@ -480,8 +534,8 @@
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
       buildBooks: buildBooks, attachMarkets: attachMarkets, zeroSumCheck: zeroSumCheck,
-      convictionScore: convictionScore, buildBoards: buildBoards, marketsIndex: marketsIndex,
-      openAvgEntry: openAvgEntry, fmtUsd: fmtUsd
+      convictionScore: convictionScore, buildBoards: buildBoards, scoreBoards: scoreBoards,
+      marketsIndex: marketsIndex, openAvgEntry: openAvgEntry, fmtUsd: fmtUsd
     };
   }
 })();
