@@ -22,6 +22,8 @@
   var FADE_FLOOR_USD = 200;        // minimum net flow to appear on any board
   var LB_CACHE_KEY = "wf_lb_cache_v1";
   var LB_CACHE_TTL = 30 * 60 * 1000;
+  var currentMode = "live";   // "live" | "closed"
+  var lastQuery = null;
 
   // ---------- pure core (node-testable via module.exports below) ----------
 
@@ -253,22 +255,36 @@
       .then(function (d) { return (d && d.events) || []; });
   }
 
-  /** Among search hits, prefer the event with open markets (live board), not a resolved archive. */
-  function pickEvent(candidates) {
-    var picked = Promise.resolve(null);
+  /** Among search hits pick the event matching mode:
+   *  "live" → most open markets; "closed" → most completed markets.
+   *  Falls back to the other metric (with a note) if no candidate matches. */
+  function pickEvent(candidates, mode) {
     var best = null;
     return Promise.all(candidates.slice(0, 4).map(function (c0) {
       return fetchEvent(c0.slug).then(function (full) {
         var ms = full.markets || [];
         var open = ms.filter(function (m) { return !m.closed; }).length;
-        return { full: full, open: open, total: ms.length };
+        return { full: full, open: open, closed: ms.length - open, total: ms.length };
       }).catch(function () { return null; });
     })).then(function (results) {
       results.forEach(function (r) {
         if (!r) return;
-        if (!best || r.open > best.open || (r.open === best.open && r.total > best.total)) best = r;
+        if (!best) { best = r; return; }
+        var pri = mode === "closed" ? "closed" : "open";
+        var sec = mode === "closed" ? "open" : "closed";
+        if (r[pri] > best[pri] ||
+            (r[pri] === best[pri] && r[sec] > best[sec]) ||
+            (r[pri] === best[pri] && r[sec] === best[sec] && r.total > best.total)) best = r;
       });
-      return best ? best.full : null;
+      if (!best) return null;
+      var matched = mode === "closed" ? best.closed : best.open;
+      var note = null;
+      if (matched === 0 && best.total > 0) {
+        note = mode === "closed"
+          ? "no completed markets found for this search — showing the closest live board"
+          : "no live markets found for this search — showing the closest completed board";
+      }
+      return { full: best.full, note: note };
     });
   }
 
@@ -348,11 +364,13 @@
 
   function runPipeline(query, ui) {
     ui.status("searching markets…");
+    lastQuery = query;
     return searchEvents(query).then(function (evs) {
       if (!evs.length) throw new Error("no events matched “" + query + "”");
-      ui.status("picking the live board from " + Math.min(evs.length, 4) + " matches…");
-      return pickEvent(evs).then(function (full) {
-        if (!full) throw new Error("could not load any matching event");
+      ui.status("picking the board (" + currentMode + ") from " + Math.min(evs.length, 4) + " matches…");
+      return pickEvent(evs, currentMode).then(function (picked) {
+        if (!picked) throw new Error("could not load any matching event");
+        var full = picked.full;
         var ev = full;
         var idx = marketsIndex(full);
         var cids = Object.keys(idx.byCid);
@@ -389,6 +407,8 @@
             return scoreBoards(boards, wallets, ui).then(function (scored) {
               return {
                 event: { title: full.title, slug: full.slug, tags: (full.tags || []).map(function (t) { return t.label; }) },
+                mode: currentMode,
+                modeNote: picked.note,
                 markets: idx.byCid, nMarkets: cids.length,
                 nFills: allRows.length, nWallets: wallets.size,
                 truncated: truncated, zeroSum: zs,
@@ -460,12 +480,16 @@
   function renderResult(res, container) {
     container.innerHTML = "";
     var head = el("div", "conv-head");
-    var t = el("h3", null, "🔥 " + res.event.title);
+    var modeTag = res.mode === "closed" ? " ✅ completed board" : " ⏳ live board";
+    var t = el("h3", null, "🔥 " + res.event.title + modeTag);
     head.appendChild(t);
     var meta = el("div", "muted conv-meta",
       res.nMarkets + " markets · " + res.nFills.toLocaleString() + " fills · " + res.nWallets.toLocaleString() + " wallets" +
       (res.truncated ? " · tape truncated at page cap" : ""));
     head.appendChild(meta);
+    if (res.modeNote) {
+      head.appendChild(el("div", "conv-note", "ℹ️ " + res.modeNote));
+    }
     var zs = res.zeroSum;
     var val = el("div", "conv-validate " + (zs.pass ? "ok" : "bad"),
       zs.pass
@@ -502,6 +526,15 @@
     var btn = el("button", null, "Analyze");
     form.appendChild(btn);
     head.appendChild(form);
+    var seg = el("div", "seg conv-seg");
+    seg.setAttribute("id", "conv-mode");
+    seg.setAttribute("title", "Live = boards with open markets · Completed = resolved boards (realized P&L)");
+    var bLive = el("button", null, "Live");
+    bLive.type = "button"; bLive.setAttribute("data-mode", "live"); bLive.className = "active";
+    var bDone = el("button", null, "Completed");
+    bDone.type = "button"; bDone.setAttribute("data-mode", "closed");
+    seg.appendChild(bLive); seg.appendChild(bDone);
+    head.appendChild(seg);
     host.appendChild(head);
     var status = el("div", "conv-status muted", "search a market to build the conviction panel");
     host.appendChild(status);
@@ -512,16 +545,32 @@
       ev.preventDefault();
       var q = input.value.trim();
       if (!q) return;
-      status.textContent = "starting…";
-      out.innerHTML = "";
-      runPipeline(q, { status: function (s) { status.textContent = s; } })
+      startRun(q, status, out);
+    });
+
+    function startRun(q, statusEl, outEl) {
+      statusEl.textContent = "starting…";
+      outEl.innerHTML = "";
+      runPipeline(q, { status: function (s) { statusEl.textContent = s; } })
         .then(function (res) {
-          status.textContent = "";
-          renderResult(res, out);
+          statusEl.textContent = "";
+          renderResult(res, outEl);
         })
         .catch(function (e2) {
-          status.textContent = "❌ " + (e2 && e2.message ? e2.message : e2);
+          statusEl.textContent = "❌ " + (e2 && e2.message ? e2.message : e2);
         });
+    }
+
+    seg.addEventListener("click", function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest("button[data-mode]") : null;
+      if (!b) return;
+      var mode = b.getAttribute("data-mode");
+      if (mode === currentMode) return;
+      currentMode = mode;
+      Array.prototype.forEach.call(seg.querySelectorAll("button"), function (x) {
+        x.className = x === b ? "active" : "";
+      });
+      if (lastQuery) startRun(lastQuery, status, out);   // re-run the same search on the other board type
     });
   }
 
