@@ -295,6 +295,20 @@
     });
   }
 
+  /** Real event start time: startTime (sports kickoff) → market gameStartTime → endDate.
+   *  NEVER event.startDate — that's listing time (can be days/weeks early). */
+  function eventStartTime(full) {
+    var cands = [full.startTime];
+    (full.markets || []).forEach(function (m) { if (m.gameStartTime) cands.push(m.gameStartTime); });
+    cands.push(full.endDate);
+    for (var i = 0; i < cands.length; i++) {
+      if (!cands[i]) continue;
+      var d = new Date(cands[i]);
+      if (!isNaN(d.getTime())) return d;
+    }
+    return null;
+  }
+
   function marketsIndex(eventObj) {
     var byCid = {}, totalClosedVol = 0;
     (eventObj.markets || []).forEach(function (m) {
@@ -407,6 +421,7 @@
             return scoreBoards(boards, wallets, ui).then(function (scored) {
               return {
                 event: { title: full.title, slug: full.slug, tags: (full.tags || []).map(function (t) { return t.label; }) },
+                startTime: (function () { var d = eventStartTime(full); return d ? d.toISOString() : null; })(),
                 mode: currentMode,
                 modeNote: picked.note,
                 markets: idx.byCid, nMarkets: cids.length,
@@ -483,6 +498,22 @@
     var modeTag = res.mode === "closed" ? " ✅ completed board" : " ⏳ live board";
     var t = el("h3", null, "🔥 " + res.event.title + modeTag);
     head.appendChild(t);
+    if (res.startTime) {
+      var start = new Date(res.startTime);
+      var now = new Date();
+      var mins = (start - now) / 60000;
+      var timeStr;
+      if (res.mode !== "closed" && mins > 0 && mins < 24 * 60) {
+        timeStr = mins < 1 ? "starting now" : mins < 90 ? "starts in " + Math.round(mins) + " min" : "starts in " + (mins / 60).toFixed(1) + " h";
+      } else {
+        timeStr = start.toLocaleString(undefined, {
+          weekday: "short", month: "short", day: "numeric",
+          hour: "2-digit", minute: "2-digit"
+        });
+      }
+      var utc = " (" + start.toUTCString().slice(17, 22) + " UTC)";
+      head.appendChild(el("div", "conv-start", "kickoff " + timeStr + utc));
+    }
     var meta = el("div", "muted conv-meta",
       res.nMarkets + " markets · " + res.nFills.toLocaleString() + " fills · " + res.nWallets.toLocaleString() + " wallets" +
       (res.truncated ? " · tape truncated at page cap" : ""));

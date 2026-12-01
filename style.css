@@ -192,3 +192,4 @@ td a:hover { color: var(--neon); }
 .conv-seg button.active { background: var(--neon); color: var(--bg); font-weight: 700; border-color: var(--neon); }
 .conv-note { font-size: 12px; color: var(--neon); padding: 6px 10px; border: 1px dashed rgba(231,249,0,.4);
   border-radius: 4px; display: inline-block; margin-bottom: 8px; }
+.conv-start { color: var(--neon); font-size: 12px; margin: 2px 0 6px; }
