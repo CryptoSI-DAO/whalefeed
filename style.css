@@ -137,3 +137,50 @@ td a:hover { color: var(--neon); }
   .trade .px { display: none; }
   .foot .right { display: none; }
 }
+
+/* ===== Market Conviction Panel ===== */
+.conv-form { display: flex; gap: 8px; flex: 1; max-width: 560px; }
+.conv-form input { flex: 1; min-width: 120px; background: var(--bg); border: 1px solid var(--border);
+  color: var(--text); padding: 8px 10px; font-family: inherit; font-size: 13px; }
+.conv-form button { background: var(--neon); color: var(--bg); border: none; padding: 8px 14px;
+  font-weight: 700; font-family: inherit; cursor: pointer; font-size: 13px; }
+.conv-form button:hover { filter: brightness(1.1); }
+.conv-status { padding: 10px 2px; font-size: 12px; min-height: 18px; }
+.conv-head { margin: 6px 0 14px; }
+.conv-head h3 { margin: 0 0 4px; color: var(--neon); font-size: 16px; }
+.conv-meta { margin-bottom: 6px; }
+.conv-validate { font-size: 12px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 4px; display: inline-block; }
+.conv-validate.ok { color: var(--green); border-color: rgba(52,211,153,.35); }
+.conv-validate.bad { color: var(--red); border-color: rgba(248,113,113,.45); }
+.conv-side { margin: 18px 0 26px; }
+.conv-side h4 { margin: 0 0 10px; font-size: 14px; color: var(--text); text-transform: uppercase; letter-spacing: .05em; }
+.conv-board-label { font-size: 12px; font-weight: 700; margin: 12px 0 6px; }
+.conv-board-label.strong { color: var(--green); }
+.conv-board-label.fade { color: var(--red); }
+.conv-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.conv-table th { text-align: left; color: var(--muted); font-weight: 400; padding: 6px 8px;
+  border-bottom: 1px solid var(--border); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.conv-table th.num { text-align: right; }
+.conv-table td { padding: 7px 8px; border-bottom: 1px solid rgba(42,42,42,.5); vertical-align: middle; }
+.conv-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.conv-table td.addr { font-size: 11px; color: var(--muted); word-break: break-all; max-width: 220px; }
+.conv-table .up { color: var(--green); }
+.conv-table .down { color: var(--red); }
+.fade-row td { background: rgba(248,113,113,.04); }
+.scorebar { display: inline-block; width: 90px; height: 8px; background: var(--border);
+  border-radius: 4px; overflow: hidden; vertical-align: middle; margin-right: 8px; }
+.scorefill { display: block; height: 100%; background: var(--green); border-radius: 4px; }
+.fadebar .scorefill { background: var(--red); }
+.scorenum { font-weight: 700; }
+.cred { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; border: 1px solid var(--border); }
+.cred.pos { color: var(--green); border-color: rgba(52,211,153,.4); }
+.cred.neg { color: var(--red); border-color: rgba(248,113,113,.4); }
+.cred.unproven { color: var(--muted); border-style: dashed; }
+.flag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px;
+  border: 1px solid var(--border); color: var(--muted); margin-right: 4px; }
+.flag.mm { color: var(--neon); border-color: rgba(231,249,0,.35); }
+@media (max-width: 700px) {
+  .conv-table th:nth-child(3), .conv-table td:nth-child(3),
+  .conv-table th:nth-child(6), .conv-table td:nth-child(6) { display: none; }
+}
+.mkt-sub { font-size: 10px; margin-top: 2px; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
