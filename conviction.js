@@ -54,11 +54,24 @@
       var outcome = r.outcome;
       var k = bookKey(cid, outcome);
       var b = w0.books.get(k);
-      if (!b) { b = { cash: 0, shares: 0, buyUsd: 0, sellUsd: 0, fills: 0 }; w0.books.set(k, b); }
+      if (!b) { b = { cash: 0, shares: 0, buyUsd: 0, sellUsd: 0, fills: 0, lots: [] }; w0.books.set(k, b); }
       var buy = r.side === "BUY";
       b.cash += buy ? -usd : usd;
       b.shares += buy ? size : -size;
-      if (buy) b.buyUsd += usd; else b.sellUsd += usd;
+      if (buy) {
+        b.buyUsd += usd;
+        b.lots.push([size, price]); // FIFO queue: holds [shares, perSharePrice], oldest first
+      } else {
+        b.sellUsd += usd;
+        var need = size;
+        while (need > 0.000001 && b.lots.length) {
+          var lot = b.lots[0];
+          var take = Math.min(lot[0], need);
+          lot[0] -= take;
+          need -= take;
+          if (lot[0] <= 0.000001) b.lots.shift();
+        }
+      }
       b.fills++;
       w0.vol += usd;
       w0.rounds++;
@@ -222,12 +235,20 @@
     });
   }
 
+  /**
+   * Avg entry of still-held shares via FIFO lot accounting over the tape.
+   * b.lots is [shares, perSharePrice] oldest-first; sells consume from the front.
+   * Exact cost basis of the open position, not an approximation.
+   */
   function openAvgEntry(b) {
-    // average entry of currently-held shares: cash consumed by buys minus cost basis of sold shares is
-    // not recoverable exactly from this tape shape; approximate: (buyUsd + cash) / max(shares,0) when shares > 0
-    var shares = b.shares;
-    if (shares <= 0) return null;
-    return (b.buyUsd + b.cash) / shares; // buyUsd + cash = cost of still-held shares
+    if (b.shares <= 0.000001) return null;
+    var cost = 0, sharesLeft = 0;
+    for (var i = 0; i < b.lots.length; i++) {
+      cost += b.lots[i][0] * b.lots[i][1];
+      sharesLeft += b.lots[i][0];
+    }
+    if (sharesLeft <= 0) return null;
+    return cost / sharesLeft;
   }
 
   // ---------- formatting ----------
