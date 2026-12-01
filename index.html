@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>WhaleFeed — Polymarket whale tracker</title>
+<title>WhaleFeed: Polymarket whale tracker</title>
 <meta name="description" content="Track any Polymarket wallet by name or address — positions, P&L, trade tape. Default: 'cigarettes', Polymarket's $628M volume king.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐋</text></svg>">
 <link rel="stylesheet" href="style.css">
@@ -26,10 +26,10 @@
 <section id="error-banner" class="banner hidden"></section>
 
 <section class="stats" id="stats">
-  <div class="stat"><div class="label">Portfolio</div><div class="value" id="st-value">—</div></div>
-  <div class="stat"><div class="label">Unrealized P&L</div><div class="value" id="st-pnl">—</div></div>
-  <div class="stat"><div class="label">Live positions</div><div class="value" id="st-positions">—</div></div>
-  <div class="stat"><div class="label">24h tape</div><div class="value" id="st-volume">—</div></div>
+  <div class="stat"><div class="label">Portfolio</div><div class="value" id="st-value">…</div></div>
+  <div class="stat"><div class="label">Unrealized P&L</div><div class="value" id="st-pnl">…</div></div>
+  <div class="stat"><div class="label">Live positions</div><div class="value" id="st-positions">…</div></div>
+  <div class="stat"><div class="label">24h tape</div><div class="value" id="st-volume">…</div></div>
 </section>
 
 <main>
@@ -53,7 +53,7 @@
         <tbody id="pos-body"></tbody>
       </table>
     </div>
-    <div id="pos-more" class="more muted hidden">showing top 100 by value — filter to narrow</div>
+    <div id="pos-more" class="more muted hidden">showing top 100 by value, filter to narrow</div>
   </section>
 
   <section class="panel">
@@ -65,7 +65,7 @@
           <button data-range="7d">7d</button>
           <button data-range="all" class="active">All</button>
         </div>
-        <label class="toggle"><input type="checkbox" id="whale-only"> 🐋 ≥$1K only</label>
+        <label class="toggle"><input type="checkbox" id="whale-only"> whale legs only (≥$1K)</label>
       </div>
     </div>
     <div id="tape-note" class="more muted hidden"></div>
@@ -80,7 +80,7 @@
 <footer class="foot">
   <button id="refresh">↻ Refresh</button>
   <span id="updated" class="muted">loading…</span>
-  <span class="muted right">auto-refresh 60s · data: Polymarket public API v2 · not financial advice</span>
+  <span class="muted right">auto-refresh 60s, data: Polymarket public API v2, not financial advice</span>
 </footer>
 
 <script src="conviction.js"></script>

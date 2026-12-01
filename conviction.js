@@ -452,17 +452,64 @@
     return el("span", cls, txt);
   }
 
+  function fmtUsdFull(v) {
+    var sign = v < 0 ? "-" : "";
+    return sign + "$" + Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: 2 });
+  }
+
+  function convDetailRow(e0) {
+    var tr = el("tr", "conv-detail");
+    var td = el("td");
+    td.colSpan = 10;
+    var dl = el("dl");
+    function kv(k, v) { dl.appendChild(el("dt", null, k)); dl.appendChild(el("dd", null, v)); }
+    kv("Side", e0.outcome);
+    kv("Market", String(e0.market || "") + (e0.marketClosed ? " (closed)" : " (open)"));
+    kv("Net flow", fmtUsdFull(e0.netUsd));
+    kv("Wallet book", e0.bankroll ? fmtUsdFull(e0.bankroll) : "no live book data");
+    kv("Share of book", e0.bookPct != null ? (e0.bookPct * 100).toFixed(1) + "%" : "n/a");
+    kv("Avg entry", e0.avgEntry != null ? fmtPct(e0.avgEntry) : "n/a");
+    kv("Price now", e0.priceNow != null ? fmtPct(e0.priceNow) : "n/a");
+    kv("Wallet tape volume", fmtUsd(e0.vol));
+    var fp = fmtUsd(e0.fieldPnl) + (e0.hasOpen && !e0.hasClosed ? " (unrealized)" : "");
+    kv("Field P&L", fp);
+    kv("Field volume", fmtUsd(e0.fieldVol));
+    kv("Credentials", e0.creds
+      ? "#" + e0.creds.rank + " · " + fmtUsdFull(e0.creds.pnl) + " pnl · " + fmtUsd(e0.creds.volume) + " vol"
+      : "unproven (outside leaderboard top 1000)");
+    kv("Flags", e0.mm ? "MM-style flow (two-sided books)" : "none");
+    td.appendChild(dl);
+    td.appendChild(el("code", "addr-full", e0.addr));
+    tr.appendChild(td);
+    return tr;
+  }
+
   function boardTable(list, kind) {
+    var wrap = el("div", "conv-table-wrap");
     var tbl = el("table", "conv-table");
     tbl.appendChild(el("thead", null, null));
     tbl.tHead.innerHTML = "<tr><th>#</th><th>Wallet</th><th>Address</th><th class='num'>Net</th><th class='num'>% of Book</th><th class='num'>Avg→Now</th><th class='num'>Score</th><th>Credentials</th><th class='num'>Field P&L</th><th>Flags</th></tr>";
     var tb = el("tbody");
     if (!list.length) {
       var tr0 = el("tr"); var td0 = el("td", "muted", kind === "fade" ? "no fade candidates on this side" : "no qualifying positions");
- td0.colSpan = 10; tr0.appendChild(td0); tb.appendChild(tr0);
+      td0.colSpan = 10; tr0.appendChild(td0); tb.appendChild(tr0);
     }
     list.forEach(function (e0, i) {
-      var tr = el("tr", kind === "fade" ? "fade-row" : "strong-row");
+      var tr = el("tr", "conv-row" + (kind === "fade" ? " fade-row" : ""));
+      tr.setAttribute("role", "button");
+      tr.setAttribute("tabindex", "0");
+      tr.setAttribute("aria-expanded", "false");
+      tr.setAttribute("title", "click for full address and raw numbers");
+      function toggleRow() {
+        var next = tr.nextElementSibling;
+        var isOpen = next && next.classList.contains("conv-detail");
+        if (isOpen) { next.remove(); tr.setAttribute("aria-expanded", "false"); tr.classList.remove("open"); }
+        else { tr.after(convDetailRow(e0)); tr.setAttribute("aria-expanded", "true"); tr.classList.add("open"); }
+      }
+      tr.addEventListener("click", toggleRow);
+      tr.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggleRow(); }
+      });
       tr.appendChild(el("td", null, String(i + 1)));
       var nameTd = el("td", null, e0.name);
       nameTd.appendChild(el("div", "mkt-sub muted", (e0.marketClosed ? "" : "⏳ ") + String(e0.market || "").slice(0, 44)));
@@ -470,8 +517,8 @@
       var addrTd = el("td", "addr", fullAddr(e0.addr));
       tr.appendChild(addrTd);
       tr.appendChild(el("td", "num" + (e0.netUsd >= 0 ? " up" : " down"), fmtUsd(e0.netUsd)));
-      tr.appendChild(el("td", "num", e0.bookPct != null ? (e0.bookPct > 9.99 ? ">999%" : fmtPct(e0.bookPct)) : "—"));
-      var pn = (e0.avgEntry != null ? fmtPct(e0.avgEntry) : "—") + " → " + (e0.priceNow != null ? fmtPct(e0.priceNow) : "—");
+      tr.appendChild(el("td", "num", e0.bookPct != null ? (e0.bookPct > 9.99 ? ">999%" : fmtPct(e0.bookPct)) : "n/a"));
+      var pn = (e0.avgEntry != null ? fmtPct(e0.avgEntry) : "n/a") + " → " + (e0.priceNow != null ? fmtPct(e0.priceNow) : "n/a");
       tr.appendChild(el("td", "num", pn));
       var scoreTd = el("td", "num");
       var bar = el("div", "scorebar" + (kind === "fade" ? " fadebar" : ""));
@@ -489,7 +536,8 @@
       tb.appendChild(tr);
     });
     tbl.appendChild(tb);
-    return tbl;
+    wrap.appendChild(tbl);
+    return wrap;
   }
 
   function renderResult(res, container) {
